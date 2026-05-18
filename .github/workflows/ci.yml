@@ -1,0 +1,145 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# OIDC needs id-token: write to assume the deploy role.
+# contents: read is enough for source checkout.
+# pull-requests: write lets the trivy/gitleaks SARIF land in Code Scanning.
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+  security-events: write
+
+# Concurrency: cancel in-progress runs for the same PR; serialize for main.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+
+  # ---------------- Service jobs (you fill these in) ----------------
+
+  lint:
+    name: lint (service)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # TODO (candidate):
+      #   - if Python: pip install -r requirements-dev.txt && ruff check service/python
+      #   - if TS:     cd service/typescript && npm ci && npm run lint && npm run typecheck
+      - name: TODO
+        run: |
+          echo "TODO: implement lint for your chosen language"
+          exit 1
+
+  test:
+    name: test (service)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dev
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: messages
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dev -d messages"
+          --health-interval 3s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      # TODO (candidate):
+      #   - if Python: pip install -r requirements-dev.txt && pytest -v
+      #   - if TS:     cd service/typescript && npm ci && npm test
+      - name: TODO
+        run: |
+          echo "TODO: implement tests against the Postgres service container"
+          exit 1
+
+  # ---------------- Docker build + scan + push ----------------
+
+  docker-build:
+    name: docker build + Trivy
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    outputs:
+      image_digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # TODO (candidate):
+      #   - docker/setup-buildx-action
+      #   - docker/build-push-action with cache-from / cache-to (gha)
+      #   - aquasecurity/trivy-action — fail on HIGH/CRITICAL in non-base layers,
+      #     warn on base layers (set --severity HIGH,CRITICAL --ignore-unfixed)
+      - id: build
+        name: TODO
+        run: |
+          echo "TODO: build the image multi-stage, tag with $GITHUB_SHA"
+          echo "digest=sha256:0000000000000000000000000000000000000000000000000000000000000000" >> "$GITHUB_OUTPUT"
+          exit 1
+
+  # ---------------- Secret scan ----------------
+
+  gitleaks-scan:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # TODO (candidate):
+      #   - gitleaks/gitleaks-action@v2 with `verbose: true`, fail on any finding.
+      #   - Plant a fake secret in a feature branch once, confirm it fails the scan,
+      #     remove the secret, document the run in JUDGEMENT.md.
+      - name: TODO
+        run: |
+          echo "TODO: run gitleaks; must fail on a planted fixture"
+          exit 1
+
+  # ---------------- Terraform ----------------
+
+  terraform-validate:
+    name: terraform fmt + validate + tflint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+
+      # OIDC assume — uses the role you finish in infra/iam.tf.
+      # TODO (candidate): set the ARN below (or wire as a repo variable).
+      - name: Assume AWS role via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          # TODO (candidate): set role-to-assume to the ARN output by `terraform output deploy_role_arn`.
+          # Example: role-to-assume: arn:aws:iam::123456789012:role/dout-deploy
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-southeast-1
+
+      - name: terraform fmt -check
+        run: terraform fmt -check -recursive
+
+      - name: terraform init -backend=false
+        run: terraform init -backend=false
+
+      - name: terraform validate
+        run: terraform validate
+
+      # TODO (candidate):
+      #   - install tflint, run it against the module
+      #   - (optional, +signal) terraform plan with -var-file=terraform.tfvars
+      - name: TODO tflint
+        run: |
+          echo "TODO: install tflint and run it"
+          exit 1

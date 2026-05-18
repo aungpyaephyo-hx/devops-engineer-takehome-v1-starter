@@ -1,0 +1,4 @@
+fastapi==0.115.0
+uvicorn[standard]==0.32.0
+psycopg[binary,pool]==3.2.3
+# TODO (candidate): add ruff + pytest + httpx (for tests) to requirements-dev.txt

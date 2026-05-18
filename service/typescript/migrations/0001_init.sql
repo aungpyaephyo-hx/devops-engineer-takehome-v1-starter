@@ -1,0 +1,8 @@
+-- TODO (candidate): create the `messages` table.
+--
+-- Required shape (open to defended changes in SPEC.md):
+--   id          BIGSERIAL PRIMARY KEY (or uuid — defend in SPEC.md)
+--   body        TEXT NOT NULL CHECK (length(body) <= 1000)
+--   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+--
+-- Consider: an index on created_at DESC so GET /v1/messages can `ORDER BY created_at DESC LIMIT 10` cheaply.
